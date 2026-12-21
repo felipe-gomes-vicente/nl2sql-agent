@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NL2SQL Agent — Dashboard Analítico</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>NL2SQL Agent</h1>
+          <p class="subtitle">Consultas analíticas seguras em modo somente leitura</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="health-badge" class="status-pill status-loading">
+          <span class="dot"></span>
+          <span id="health-text">Verificando...</span>
+        </span>
+        <button id="schema-toggle-btn" class="btn btn-secondary" type="button">
+          Schema do Banco
+        </button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Composer -->
+      <section class="card composer-card">
+        <form id="ask-form">
+          <label for="question-input" class="field-label">
+            Faça uma pergunta de negócio
+            <span class="hint">Atalho: Ctrl + Enter</span>
+          </label>
+          <div class="input-row">
+            <textarea
+              id="question-input"
+              rows="2"
+              minlength="3"
+              maxlength="500"
+              placeholder="Ex.: Qual o faturamento total por categoria em pedidos pagos?"
+              required
+            ></textarea>
+            <button id="submit-btn" class="btn btn-primary" type="submit">
+              <span class="btn-label">Consultar</span>
+              <span class="spinner hidden" aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+
+        <div class="examples-row" aria-label="Exemplos de perguntas">
+          <span class="examples-label">Sugestões:</span>
+          <button class="chip" type="button" data-question="Qual o faturamento total por categoria em pedidos pagos?">Faturamento por categoria</button>
+          <button class="chip" type="button" data-question="Quantos pedidos existem por status?">Pedidos por status</button>
+          <button class="chip" type="button" data-question="Quais são os 5 clientes que mais compraram?">Top 5 clientes</button>
+          <button class="chip" type="button" data-question="Qual o volume pago por método de pagamento?">Pagamentos por método</button>
+          <button class="chip chip-danger" type="button" data-question="Liste nome e email de todos os clientes">Testar bloqueio (email)</button>
+        </div>
+      </section>
+
+      <!-- Error / Alert Banner -->
+      <section id="alert-banner" class="alert hidden" role="alert">
+        <div class="alert-header">
+          <strong id="alert-title">Erro</strong>
+          <span id="alert-status" class="alert-code"></span>
+        </div>
+        <p id="alert-message"></p>
+      </section>
+
+      <!-- Empty State -->
+      <section id="empty-state" class="card empty-state">
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 14l4-4 4 3 5-6"></path>
+          </svg>
+        </div>
+        <h2>Pronto para consultar</h2>
+        <p>Digite uma pergunta em linguagem natural ou escolha uma sugestão acima para gerar SQL validado por AST, visualizar gráficos automáticos e explorar os dados.</p>
+      </section>
+
+      <!-- Results Section -->
+      <div id="results-container" class="results-container hidden">
+        <!-- Executive Summary & KPIs -->
+        <section class="card summary-card">
+          <div class="card-header">
+            <span class="eyebrow">Resumo executivo</span>
+            <span id="truncated-badge" class="badge badge-warn hidden">Resultado truncado no limite</span>
+          </div>
+          <p id="summary-text" class="summary-text"></p>
+          <div id="tables-used-row" class="tables-used-row"></div>
+        </section>
+
+        <section class="kpi-grid" aria-label="Métricas de execução">
+          <article class="card kpi-card">
+            <span class="kpi-label">Linhas retornadas</span>
+            <strong id="kpi-rows" class="kpi-value">0</strong>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Tentativas (LLM)</span>
+            <strong id="kpi-attempts" class="kpi-value">1</strong>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Latência total</span>
+            <strong id="kpi-latency" class="kpi-value">0 ms</strong>
+          </article>
+          <article class="card kpi-card">
+            <span class="kpi-label">Segurança SQL</span>
+            <strong class="kpi-value kpi-safe">AST Read-Only</strong>
+          </article>
+        </section>
+
+        <!-- Chart Card -->
+        <section id="chart-card" class="card hidden">
+          <div class="card-header wrap">
+            <div>
+              <span class="eyebrow">Visualização automática</span>
+              <h3 id="chart-title" class="section-title">Gráfico</h3>
+            </div>
+            <div class="chart-controls">
+              <label class="select-wrap">
+                <span>Eixo X</span>
+                <select id="chart-x-select"></select>
+              </label>
+              <label class="select-wrap">
+                <span>Métrica</span>
+                <select id="chart-y-select"></select>
+              </label>
+              <div class="segmented" role="group" aria-label="Tipo de gráfico">
+                <button id="chart-type-bar" class="seg-btn active" type="button">Colunas</button>
+                <button id="chart-type-hbar" class="seg-btn" type="button">Barras</button>
+              </div>
+            </div>
+          </div>
+          <div id="chart-container" class="chart-container"></div>
+          <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+        </section>
+
+        <!-- Table Card -->
+        <section class="card">
+          <div class="card-header wrap">
+            <div>
+              <span class="eyebrow">Dados estruturados</span>
+              <h3 class="section-title">Tabela de resultados</h3>
+            </div>
+            <div class="table-controls">
+              <input id="table-filter" type="search" placeholder="Filtrar linhas..." />
+              <button id="export-csv-btn" class="btn btn-secondary btn-sm" type="button">Exportar CSV</button>
+            </div>
+          </div>
+          <div class="table-wrapper">
+            <table id="result-table">
+              <thead id="result-thead"></thead>
+              <tbody id="result-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SQL Card -->
+        <section class="card">
+          <div class="card-header">
+            <div class="sql-title-row">
+              <span class="eyebrow">SQL Validado</span>
+              <span class="badge badge-safe">READ-ONLY · AST</span>
+            </div>
+            <button id="copy-sql-btn" class="btn btn-secondary btn-sm" type="button">Copiar SQL</button>
+          </div>
+          <pre class="sql-block"><code id="sql-code"></code></pre>
+        </section>
+      </div>
+
+      <!-- History -->
+      <section id="history-card" class="card hidden">
+        <div class="card-header">
+          <span class="eyebrow">Histórico desta sessão</span>
+          <button id="clear-history-btn" class="btn-link" type="button">Limpar</button>
+        </div>
+        <ul id="history-list" class="history-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <!-- Schema Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="schema-drawer" class="drawer hidden" aria-label="Schema do Banco">
+    <div class="drawer-header">
+      <div>
+        <span class="eyebrow">Introspecção</span>
+        <h2>Schema do Banco</h2>
+      </div>
+      <button id="schema-close-btn" class="btn btn-secondary btn-sm" type="button">Fechar</button>
+    </div>
+    <p class="drawer-note">Colunas marcadas com cadeado são bloqueadas automaticamente pelos guardrails de AST.</p>
+    <div id="schema-content" class="schema-content">
+      <p class="muted">Carregando schema...</p>
+    </div>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

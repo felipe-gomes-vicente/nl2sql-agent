@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 import duckdb
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from nl2sql_agent.agent import NL2SQLAgent, UnanswerableQuestionError
 from nl2sql_agent.config import Settings, get_settings
@@ -14,11 +17,14 @@ from nl2sql_agent.guardrails import SQLGuardrailError
 from nl2sql_agent.llm import GeminiSQLGenerator, LLMGenerationError, SQLGenerator
 from nl2sql_agent.models import AskRequest, AskResponse
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
 app = FastAPI(
     title="NL2SQL Agent API",
     version="0.1.0",
     description="API REST segura para traducao de perguntas de negocio em SQL read-only.",
 )
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -56,6 +62,12 @@ def get_agent(settings: SettingsDep, llm: LLMDep) -> NL2SQLAgent:
 
 
 AgentDep = Annotated[NL2SQLAgent, Depends(get_agent)]
+
+
+@app.get("/", include_in_schema=False)
+def dashboard() -> FileResponse:
+    """Serve o dashboard analitico estatico."""
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/health")

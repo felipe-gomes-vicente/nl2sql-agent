@@ -6,6 +6,7 @@ from typing import Protocol
 
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from pydantic import ValidationError
 
 from nl2sql_agent.guardrails import DEFAULT_SENSITIVE_COLUMNS
@@ -143,6 +144,14 @@ class GeminiSQLGenerator:
                 contents=prompt,
                 config=config,
             )
+        except APIError as exc:
+            code = getattr(exc, "code", None)
+            api_status = getattr(exc, "status", None)
+            detail_parts = [p for p in (str(code) if code else "", api_status or "") if p]
+            suffix = f" [{' '.join(detail_parts)}]" if detail_parts else ""
+            raise LLMGenerationError(
+                f"Falha ao chamar a API Gemini ({exc.__class__.__name__}){suffix}."
+            ) from exc
         except Exception as exc:
             raise LLMGenerationError(
                 f"Falha ao chamar a API Gemini ({exc.__class__.__name__})."

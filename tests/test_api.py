@@ -31,6 +31,20 @@ def _settings_for(db_path: Path) -> Settings:
     )
 
 
+async def test_dashboard_and_static_assets() -> None:
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        index_res = await client.get("/")
+        css_res = await client.get("/static/styles.css")
+        js_res = await client.get("/static/app.js")
+
+    assert index_res.status_code == 200
+    assert "text/html" in index_res.headers["content-type"]
+    assert "NL2SQL Agent" in index_res.text
+    assert css_res.status_code == 200
+    assert js_res.status_code == 200
+
+
 async def test_health_endpoint(temp_db_path: Path) -> None:
     app.dependency_overrides[get_settings] = lambda: _settings_for(temp_db_path)
 
