@@ -244,7 +244,10 @@
 
     els.chartXSelect.value = String(state.xColIndex);
     els.chartYSelect.value = String(state.yColIndex);
-    els.chartTitle.textContent = `${columns[state.yColIndex]} por ${columns[state.xColIndex]}`;
+    const totalPoints = rows.length;
+    const shownPoints = Math.min(totalPoints, 20);
+    const suffix = totalPoints > 20 ? ` (exibindo ${shownPoints} de ${totalPoints})` : "";
+    els.chartTitle.textContent = `${columns[state.yColIndex]} por ${columns[state.xColIndex]}${suffix}`;
 
     const points = rows.slice(0, 20).map((row) => ({
       label: String(row[state.xColIndex] ?? "—"),
@@ -261,9 +264,10 @@
   }
 
   function buildVerticalBarSvg(points, maxValue) {
-    const width = Math.max(680, points.length * 64 + 90);
-    const height = 280;
-    const margin = { top: 24, right: 24, bottom: 56, left: 68 };
+    const angledLabels = points.length > 5;
+    const width = Math.max(680, points.length * 78 + 96);
+    const height = angledLabels ? 320 : 280;
+    const margin = { top: 24, right: 24, bottom: angledLabels ? 86 : 56, left: 74 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
 
@@ -271,6 +275,9 @@
       viewBox: `0 0 ${width} ${height}`,
       class: "chart-svg",
     });
+    if (points.length > 8) {
+      svg.style.minWidth = `${width}px`;
+    }
 
     const defs = createSvgEl("defs");
     const grad = createSvgEl("linearGradient", { id: "barGrad", x1: "0", y1: "0", x2: "0", y2: "1" });
@@ -323,14 +330,26 @@
       attachTooltip(rect, pt.label, pt.value);
       svg.appendChild(rect);
 
-      const xText = createSvgEl("text", {
-        x: x + barW / 2,
-        y: margin.top + plotH + 20,
-        fill: "#cfe0f5",
-        "font-size": 11,
-        "text-anchor": "middle",
-      });
-      xText.textContent = truncateLabel(pt.label, 12);
+      const labelX = x + barW / 2;
+      const labelY = margin.top + plotH + (angledLabels ? 16 : 20);
+      const xTextAttrs = angledLabels
+        ? {
+            x: labelX,
+            y: labelY,
+            fill: "#cfe0f5",
+            "font-size": 11,
+            "text-anchor": "end",
+            transform: `rotate(-28 ${labelX} ${labelY})`,
+          }
+        : {
+            x: labelX,
+            y: labelY,
+            fill: "#cfe0f5",
+            "font-size": 11,
+            "text-anchor": "middle",
+          };
+      const xText = createSvgEl("text", xTextAttrs);
+      xText.textContent = truncateLabel(pt.label, angledLabels ? 16 : 14);
       svg.appendChild(xText);
     });
 
