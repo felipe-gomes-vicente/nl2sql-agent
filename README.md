@@ -8,6 +8,16 @@ The project goes beyond direct LLM calls: it enforces **AST validation (`sqlglot
 
 ---
 
+## Live Demo
+
+![NL2SQL Agent Demo](docs/nl2sql_demo.gif)
+
+Watch the full narrated walkthrough (`1280×720`, H.264 + AAC):
+- **[English demo video](docs/nl2sql_demo_en.mp4)**
+- **[Portuguese (BR) demo video](docs/nl2sql_demo_pt-BR.mp4)**
+
+---
+
 ## Key Features
 
 - **Structured NL2SQL generation:** powered by the Gemini API (`google-genai`) with `response_schema=LLMPlan` validated by Pydantic v2.

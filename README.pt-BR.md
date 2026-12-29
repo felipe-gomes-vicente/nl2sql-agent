@@ -8,6 +8,16 @@ O foco do projeto vai além de chamar uma LLM diretamente: aplica **validação 
 
 ---
 
+## Demonstração
+
+![NL2SQL Agent Demo](demo/nl2sql_demo.gif)
+
+Assista à demonstração completa narrada (`1280×720`, H.264 + AAC):
+- **[Vídeo em Português (BR)](demo/nl2sql_demo_pt-BR.mp4)**
+- **[Vídeo em Inglês](demo/nl2sql_demo_en.mp4)**
+
+---
+
 ## Principais Funcionalidades
 
 - **NL2SQL com saída estruturada:** usa Gemini API (`google-genai`) com `response_schema=LLMPlan` validado via Pydantic v2.
